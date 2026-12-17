@@ -1,0 +1,66 @@
+name: Patch duchamp LK image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "bin/duchamp.bin"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential make wget xz-utils python3-venv
+
+      - name: Install Python requirements
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Check input image
+        run: |
+          test -s bin/duchamp.bin
+          echo "Input size:"
+          stat -c "%s bytes" bin/duchamp.bin
+          echo "Input SHA-256:"
+          sha256sum bin/duchamp.bin
+
+      - name: Build patched image
+        run: |
+          chmod +x build.sh inject.sh
+          ./build.sh duchamp bin/duchamp.bin
+
+      - name: Verify output
+        run: |
+          test -s duchamp-fenrir.bin
+          echo "Output size:"
+          stat -c "%s bytes" duchamp-fenrir.bin
+          echo "Output SHA-256:"
+          sha256sum duchamp-fenrir.bin
+
+      - name: Upload patched image
+        uses: actions/upload-artifact@v4
+        with:
+          name: duchamp-fenrir
+          path: duchamp-fenrir.bin
+          if-no-files-found: error
+          retention-days: 7
