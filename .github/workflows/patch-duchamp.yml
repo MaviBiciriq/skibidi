@@ -19,37 +19,48 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check input image
+        id: input
+        run: |
+          if [ ! -s bin/duchamp.bin ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "bin/duchamp.bin is absent. Skipping until the replacement image is uploaded."
+            exit 0
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+          echo "Input size:"
+          stat -c "%s bytes" bin/duchamp.bin
+          echo "Input SHA-256:"
+          sha256sum bin/duchamp.bin
+
       - name: Set up Python
+        if: steps.input.outputs.present == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install build dependencies
+        if: steps.input.outputs.present == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential make wget xz-utils python3-venv
 
       - name: Install Python requirements
+        if: steps.input.outputs.present == 'true'
         run: |
           python -m venv .venv
           . .venv/bin/activate
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Check input image
-        run: |
-          test -s bin/duchamp.bin
-          echo "Input size:"
-          stat -c "%s bytes" bin/duchamp.bin
-          echo "Input SHA-256:"
-          sha256sum bin/duchamp.bin
-
       - name: Build patched image
+        if: steps.input.outputs.present == 'true'
         run: |
           chmod +x build.sh inject.sh
           ./build.sh duchamp bin/duchamp.bin
 
       - name: Verify output
+        if: steps.input.outputs.present == 'true'
         run: |
           test -s duchamp-fenrir.bin
           echo "Output size:"
@@ -58,6 +69,7 @@ jobs:
           sha256sum duchamp-fenrir.bin
 
       - name: Upload patched image
+        if: steps.input.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: duchamp-fenrir
